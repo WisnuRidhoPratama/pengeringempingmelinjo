@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pengering Emping Melinjo IoT</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap");
+
+      body {
+        font-family: "Inter", sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+      }
+
+      .glass-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+      }
+
+      .status-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        animation: pulse 2s infinite;
+      }
+
+      .status-dot.connected {
+        background: #10b981;
+      }
+
+      .status-dot.disconnected {
+        background: #ef4444;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      .temp-display {
+        background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+
+      .progress-bar {
+        height: 8px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: #e5e7eb;
+      }
+
+      .progress-fill {
+        height: 100%;
+        transition: width 0.5s ease;
+        background: linear-gradient(90deg, #10b981, #059669);
+      }
+
+      .control-button {
+        transition: all 0.3s ease;
+        transform: perspective(1px) translateZ(0);
+      }
+
+      .control-button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+      }
+
+      .slider-container {
+        position: relative;
+      }
+
+      .slider {
+        width: 100%;
+        height: 8px;
+        border-radius: 5px;
+        background: #e5e7eb;
+        outline: none;
+        -webkit-appearance: none;
+      }
+
+      .slider::-webkit-slider-thumb {
+        appearance: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #3b82f6;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      }
+
+      .alert {
+        animation: slideInRight 0.5s ease;
+      }
+
+      @keyframes slideInRight {
+        from {
+          opacity: 0;
+          transform: translateX(100%);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      .fan-rotate {
+        animation: rotate 2s linear infinite;
+      }
+
+      @keyframes rotate {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .chart-container {
+        position: relative;
+        height: 300px;
+        margin: 20px 0;
+      }
+    </style>
+  </head>
+  <body class="bg-gradient-to-br from-blue-500 via-purple-500 to-indigo-600 min-h-screen">
+    <div class="container mx-auto px-4 py-6 max-w-7xl">
+      <!-- Header -->
+      <header class="glass-card rounded-2xl p-6 mb-8">
+        <div class="flex justify-between items-center">
+          <div class="flex items-center space-x-4">
+            <div class="p-3 bg-green-100 rounded-xl">
+              <i class="fas fa-seedling text-2xl text-green-600"></i>
+            </div>
+            <div>
+              <h1 class="text-3xl font-bold text-gray-800">Pengering Emping Melinjo IoT</h1>
+              <p class="text-gray-600">Sistem Otomatis Berbasis Internet of Things</p>
+            </div>
+          </div>
+          <div class="flex items-center space-x-3">
+            <div class="status-dot connected" id="connectionStatus"></div>
+            <span class="text-sm font-medium text-gray-700" id="connectionText">Connected</span>
+            <div class="text-right">
+              <div class="text-sm text-gray-500">Last Update</div>
+              <div class="text-sm font-semibold" id="lastUpdate">--:--:--</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Dashboard -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+        <!-- Temperature Sensor Card -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center space-x-3">
+              <div class="p-3 bg-red-100 rounded-xl">
+                <i class="fas fa-thermometer-half text-2xl text-red-600"></i>
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-gray-800">Sensor DS18B20</h3>
+                <p class="text-gray-600 text-sm">Temperature Monitor</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-center mb-6">
+            <div class="temp-display text-6xl font-bold mb-2" id="temperatureValue">25.0</div>
+            <div class="text-3xl text-gray-500">°C</div>
+          </div>
+
+          <div class="mb-4">
+            <div class="flex justify-between text-sm text-gray-600 mb-2">
+              <span>Status</span>
+              <span id="tempStatus" class="font-semibold text-green-600">Normal</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" id="tempProgress" style="width: 30%"></div>
+            </div>
+          </div>
+
+          <div class="bg-blue-50 rounded-lg p-4">
+            <div class="text-sm text-gray-600 mb-2">Threshold Settings:</div>
+            <div class="grid grid-cols-2 gap-4 text-sm">
+              <div class="text-center">
+                <div class="text-orange-600 font-semibold">Target</div>
+                <div class="text-gray-800">50-70°C</div>
+              </div>
+              <div class="text-center">
+                <div class="text-red-600 font-semibold">Max</div>
+                <div class="text-gray-800">75°C</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Heater Control Card -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center space-x-3">
+              <div class="p-3 bg-orange-100 rounded-xl">
+                <i class="fas fa-fire text-2xl text-orange-600"></i>
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-gray-800">Heater</h3>
+                <p class="text-gray-600 text-sm">Main Heating Element</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-2xl font-bold" id="heaterStatus" style="color: #ef4444">OFF</div>
+              <div class="text-sm text-gray-500">Status</div>
+            </div>
+          </div>
+
+          <button class="control-button w-full bg-orange-500 hover:bg-orange-600 text-white py-3 px-4 rounded-lg font-semibold" id="heaterToggle"><i class="fas fa-power-off mr-2"></i>Toggle Heater (Manual)</button>
+
+          <div class="bg-orange-50 rounded-lg p-4 mt-4">
+            <div class="text-sm text-gray-600 mb-2">Auto Control:</div>
+            <div class="text-xs text-gray-700">• ON jika suhu < 50°C</div>
+            <div class="text-xs text-gray-700">• OFF jika suhu > 70°C</div>
+          </div>
+        </div>
+
+        <!-- Cooling Fan Card -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center space-x-3">
+              <div class="p-3 bg-blue-100 rounded-xl">
+                <i class="fas fa-fan text-2xl text-blue-600" id="coolingFanIcon"></i>
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-gray-800">Kipas Pendingin</h3>
+                <p class="text-gray-600 text-sm">Cooling System</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-2xl font-bold" id="coolingFanStatus" style="color: #ef4444">OFF</div>
+              <div class="text-sm text-gray-500">Status</div>
+            </div>
+          </div>
+
+          <button class="control-button w-full bg-blue-500 hover:bg-blue-600 text-white py-3 px-4 rounded-lg font-semibold" id="coolingFanToggle"><i class="fas fa-power-off mr-2"></i>Toggle Kipas Pendingin (Manual)</button>
+        </div>
+
+        <!-- Heat Distribution Fan Card -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center space-x-3">
+              <div class="p-3 bg-green-100 rounded-xl">
+                <i class="fas fa-wind text-2xl text-green-600" id="distributorFanIcon"></i>
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-gray-800">Kipas Pembagi Suhu</h3>
+                <p class="text-gray-600 text-sm">Heat Distribution</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-2xl font-bold" id="distributorFanStatus" style="color: #ef4444">OFF</div>
+              <div class="text-sm text-gray-500">Status</div>
+            </div>
+          </div>
+
+          <button class="control-button w-full bg-green-500 hover:bg-green-600 text-white py-3 px-4 rounded-lg font-semibold" id="distributorFanToggle"><i class="fas fa-power-off mr-2"></i>Toggle Kipas Pembagi (Manual)</button>
+        </div>
+
+        <!-- System Control Card -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center space-x-3">
+              <div class="p-3 bg-purple-100 rounded-xl">
+                <i class="fas fa-cogs text-2xl text-purple-600"></i>
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-gray-800">System Control</h3>
+                <p class="text-gray-600 text-sm">Operation Settings</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Mode Operasi</label>
+              <select class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" id="operationMode">
+                <option value="standby" selected>Standby</option>
+                <option value="auto">Otomatis</option>
+                <option value="manual">Manual</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Target Suhu (°C)</label>
+              <input type="number" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" id="targetTemp" min="40" max="80" value="60" />
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Timer (menit)</label>
+              <input type="number" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" id="dryingTimer" min="30" max="480" value="120" />
+              <div class="mt-2 text-center">
+                <span class="text-lg font-semibold text-purple-600" id="remainingTime">02:00:00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 mt-6">
+            <button class="control-button bg-purple-500 hover:bg-purple-600 text-white py-3 px-4 rounded-lg font-semibold" id="startProcess"><i class="fas fa-play mr-2"></i>Mulai Pengeringan</button>
+            <button class="control-button bg-red-500 hover:bg-red-600 text-white py-3 px-4 rounded-lg font-semibold" id="stopProcess"><i class="fas fa-stop mr-2"></i>Stop Sistem</button>
+            <button class="control-button bg-gray-500 hover:bg-gray-600 text-white py-3 px-4 rounded-lg font-semibold" id="resetSystem"><i class="fas fa-redo mr-2"></i>Reset</button>
+          </div>
+        </div>
+
+        <!-- Monitoring Chart Card -->
+        <div class="glass-card rounded-2xl p-6 col-span-1 lg:col-span-2 xl:col-span-1">
+          <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center space-x-3">
+              <div class="p-3 bg-indigo-100 rounded-xl">
+                <i class="fas fa-chart-line text-2xl text-indigo-600"></i>
+              </div>
+              <div>
+                <h3 class="text-xl font-semibold text-gray-800">Data Monitoring</h3>
+                <p class="text-gray-600 text-sm">Real-time Chart</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-container">
+            <canvas id="temperatureChart"></canvas>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 mt-4">
+            <button class="control-button bg-indigo-500 hover:bg-indigo-600 text-white py-2 px-4 rounded-lg font-semibold text-sm" id="exportData"><i class="fas fa-download mr-2"></i>Export</button>
+            <button class="control-button bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded-lg font-semibold text-sm" id="clearLog"><i class="fas fa-trash mr-2"></i>Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Process Image -->
+      <div class="glass-card rounded-2xl p-6 mt-8">
+        <h3 class="text-xl font-semibold text-gray-800 mb-4">Proses Pengeringan Emping Melinjo</h3>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div>
+            <img
+              src="https://placehold.co/600x400"
+              alt="Traditional emping melinjo drying process showing flat melinjo chips spread on bamboo trays under controlled temperature environment with modern IoT sensors and heating elements integrated into traditional drying setup"
+              class="w-full rounded-lg shadow-lg"
+            />
+          </div>
+          <div class="space-y-4">
+            <h4 class="text-lg font-semibold text-gray-800">Threshold System:</h4>
+            <div class="space-y-3">
+              <div class="bg-yellow-50 p-4 rounded-lg border-l-4 border-yellow-400">
+                <div class="font-semibold text-yellow-800">Sensor DS18B20</div>
+                <div class="text-sm text-yellow-700">Range: 40-80°C | Akurasi: ±0.5°C</div>
+              </div>
+              <div class="bg-orange-50 p-4 rounded-lg border-l-4 border-orange-400">
+                <div class="font-semibold text-orange-800">Heater Control</div>
+                <div class="text-sm text-orange-700">ON: < 50°C | OFF: > 70°C | Power: 0-100%</div>
+              </div>
+              <div class="bg-blue-50 p-4 rounded-lg border-l-4 border-blue-400">
+                <div class="font-semibold text-blue-800">Kipas Pendingin</div>
+                <div class="text-sm text-blue-700">ON: > 70°C | Speed: Variable 0-1500 RPM</div>
+              </div>
+              <div class="bg-green-50 p-4 rounded-lg border-l-4 border-green-400">
+                <div class="font-semibold text-green-800">Kipas Pembagi</div>
+                <div class="text-sm text-green-700">Auto ON dengan heater | Speed: 70% heater power</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alert Container -->
+    <div id="alertContainer" class="fixed top-4 right-4 z-50 space-y-2"></div>
+
+    <script type="module">
+      // ===================================
+      // BAGIAN 1: KONEKSI & LISTENER FIREBASE
+      // ===================================
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
+      import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-database.js";
+
+      // Konfigurasi Firebase
+      const firebaseConfig = {
+        apiKey: "AIzaSyDr_VQm6QkO1a7Dl_4mDEOulMv0lVE8Rcc",
+        authDomain: "pengeringemping.firebaseapp.com",
+        databaseURL: "https://pengeringemping-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "pengeringemping",
+        storageBucket: "pengeringemping.appspot.com",
+        messagingSenderId: "680659614309",
+        appId: "1:680659614309:web:2f88a308f33dcd7c97248c",
+      };
+
+      // Inisialisasi Firebase
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+
+      // ==================================================
+      // BAGIAN 2: STATE MANAGEMENT
+      // ==================================================
+      let systemState = {
+        temperature: 25.0,
+        heaterOn: false,
+        coolingFanOn: false,
+        distributorFanOn: false,
+        operationMode: "standby",
+        targetTemp: 60,
+        timerMinutes: 120,
+        isProcessRunning: false,
+        startTime: null,
+      };
+
+      let temperatureChart;
+      let chartData = {
+        labels: [],
+        temperature: [],
+        maxDataPoints: 20,
+      };
+
+      // ==================================================
+      // BAGIAN 3: LISTENER REALTIME
+      // ==================================================
+      // Ganti listener onValue Anda dengan ini
+      const dryerRef = ref(db, "/dryer"); // Pantau seluruh path /dryer
+
+      onValue(dryerRef, (snapshot) => {
+        const data = snapshot.val();
+        if (data && data.status && data.settings) {
+          // Update data sensor
+          systemState.temperature = data.status.temperature || 0;
+          systemState.heaterOn = data.status.heaterStatus || false;
+          systemState.coolingFanOn = data.status.coolingFanStatus || false;
+          systemState.distributorFanOn = data.status.hotFanStatus || false;
+
+          // Update mode berdasarkan status "resmi" dari alat
+          systemState.operationMode = data.status.mode || "standby";
+          document.getElementById("operationMode").value = systemState.operationMode;
+          systemState.timerMinutes = data.settings.timerMinutes || 120;
+
+          // 2. Jika proses BELUM berjalan, update tampilan timer dengan nilai baru ini
+          if (!systemState.isProcessRunning) {
+            const totalSeconds = systemState.timerMinutes * 60;
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+
+            document.getElementById("remainingTime").textContent = `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+          }
+
+          const deviceIsRunning = data.status.isProcessRunning || false;
+          if (deviceIsRunning && !systemState.isProcessRunning) {
+            systemState.startTime = Date.now(); // Mulai timer web SAAT ini
+          }
+          systemState.isProcessRunning = deviceIsRunning;
+
+          // Update status koneksi & chart
+          document.getElementById("connectionStatus").classList.add("connected");
+          document.getElementById("connectionText").textContent = "Connected";
+          updateChartData();
+        } else {
+          document.getElementById("connectionStatus").classList.remove("connected");
+          document.getElementById("connectionText").textContent = "Disconnected";
+        }
+      });
+      // ==================================================
+      // BAGIAN 4: EVENT LISTENER & LOOP
+      // ==================================================
+      document.addEventListener("DOMContentLoaded", function () {
+        initializeChart();
+        initializeEventListeners();
+        updateLastUpdate();
+
+        setInterval(() => {
+          updateDisplay();
+          updateTimer();
+          updateLastUpdate();
+        }, 1000);
+      });
+
+      // ==================================================
+      // BAGIAN 5: FUNGSI UTAMA
+      // ==================================================
+      function initializeChart() {
+        const ctx = document.getElementById("temperatureChart").getContext("2d");
+        temperatureChart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: chartData.labels,
+            datasets: [
+              {
+                label: "Temperature (°C)",
+                data: chartData.temperature,
+                borderColor: "rgb(239, 68, 68)",
+                backgroundColor: "rgba(239, 68, 68, 0.1)",
+                tension: 0.4,
+                fill: true,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { min: 20, max: 80 } },
+          },
+        });
+      }
+
+      // GANTI SELURUH FUNGSI initializeEventListeners LAMA ANDA DENGAN INI:
+
+      function initializeEventListeners() {
+        // Listener untuk Dropdown Mode Operasi (SUDAH DIRAPIKAN JADI SATU)
+        document.getElementById("operationMode").addEventListener("change", (e) => {
+          const newMode = e.target.value;
+          set(ref(db, "/dryer/controls/mode"), newMode);
+          console.log(`Perintah mode diubah ke: ${newMode}`);
+        });
+
+        // Listener untuk Tombol Toggle Manual (Heater, Kipas, dll.)
+        document.getElementById("heaterToggle").addEventListener("click", () => {
+          const newStatus = !systemState.heaterOn;
+          systemState.heaterOn = newStatus;
+          set(ref(db, "/dryer/controls/manual/heater"), newStatus);
+          console.log(`Perintah manual heater: ${newStatus}`);
+        });
+        document.getElementById("coolingFanToggle").addEventListener("click", () => {
+          const newStatus = !systemState.coolingFanOn;
+          systemState.coolingFanOn = newStatus;
+          set(ref(db, "/dryer/controls/manual/coolingFan"), newStatus);
+          console.log(`Perintah manual kipas pendingin: ${newStatus}`);
+        });
+        document.getElementById("distributorFanToggle").addEventListener("click", () => {
+          const newStatus = !systemState.distributorFanOn;
+          systemState.distributorFanOn = newStatus;
+          set(ref(db, "/dryer/controls/manual/distributorFan"), newStatus);
+          console.log(`Perintah manual kipas pembagi: ${newStatus}`);
+        });
+
+        // Listener untuk Input Angka (Target Suhu & Timer)
+        document.getElementById("targetTemp").addEventListener("input", (e) => {
+          const newTemp = parseInt(e.target.value);
+          if (!isNaN(newTemp)) set(ref(db, "/dryer/settings/targetTemp"), newTemp);
+        });
+        document.getElementById("dryingTimer").addEventListener("input", (e) => {
+          const newTime = parseInt(e.target.value);
+          if (!isNaN(newTime)) set(ref(db, "/dryer/settings/timerMinutes"), newTime);
+        });
+
+        // Listener untuk Tombol Mulai, Stop, Reset, dll. (LOGIKA LANGSUNG DI SINI)
+        document.getElementById("startProcess").addEventListener("click", () => {
+          console.log("Tombol Mulai DITEKAN!"); // Log untuk debugging
+          set(ref(db, "/dryer/controls/isProcessRunning"), true);
+          showAlert("Perintah START dikirim!", "success");
+        });
+
+        document.getElementById("stopProcess").addEventListener("click", () => {
+          console.log("Tombol Stop DITEKAN!"); // Log untuk debugging
+          set(ref(db, "/dryer/controls/isProcessRunning"), false);
+          showAlert("Perintah STOP dikirim!", "warning");
+        });
+
+        document.getElementById("resetSystem").addEventListener("click", resetSystem);
+        document.getElementById("exportData").addEventListener("click", exportData);
+        document.getElementById("clearLog").addEventListener("click", clearLog);
+      }
+      function updateDisplay() {
+        // === Bagian 1: Update Teks & Progress Bar (Kode yang sudah ada) ===
+        document.getElementById("temperatureValue").textContent = systemState.temperature.toFixed(1);
+        const tempProgress = Math.min(100, (systemState.temperature / 80) * 100);
+        document.getElementById("tempProgress").style.width = tempProgress + "%";
+
+        const tempStatusEl = document.getElementById("tempStatus");
+        if (systemState.temperature < 45) {
+          tempStatusEl.textContent = "Rendah";
+          tempStatusEl.className = "font-semibold text-blue-600";
+        } else if (systemState.temperature > 75) {
+          tempStatusEl.textContent = "Tinggi";
+          tempStatusEl.className = "font-semibold text-red-600";
+        } else {
+          tempStatusEl.textContent = "Normal";
+          tempStatusEl.className = "font-semibold text-green-600";
+        }
+        const mode = systemState.operationMode;
+        const manualToggles = [document.getElementById("heaterToggle"), document.getElementById("coolingFanToggle"), document.getElementById("distributorFanToggle")];
+        const autoControls = [document.getElementById("targetTemp"), document.getElementById("dryingTimer"), document.getElementById("startProcess")];
+
+        // ===================================================================
+        // === PERBAIKAN UTAMA DI BARIS INI ===
+        // ===================================================================
+        if (mode === "auto" || mode === "otomatis") {
+          // Terima "auto" ATAU "otomatis"
+          manualToggles.forEach((btn) => (btn.disabled = true));
+          autoControls.forEach((ctrl) => (ctrl.disabled = false));
+        } else if (mode === "manual") {
+          manualToggles.forEach((btn) => (btn.disabled = false));
+          autoControls.forEach((ctrl) => (ctrl.disabled = true));
+        } else {
+          // Mode standby
+          manualToggles.forEach((btn) => (btn.disabled = true));
+          autoControls.forEach((ctrl) => (ctrl.disabled = true));
+        }
+
+        // === Bagian 2: Animasi Ikon Kipas (Kode yang sudah ada) ===
+        const coolingFanIcon = document.getElementById("coolingFanIcon");
+        if (systemState.coolingFanOn) {
+          coolingFanIcon.classList.add("fan-rotate");
+        } else {
+          coolingFanIcon.classList.remove("fan-rotate");
+        }
+
+        const distributorFanIcon = document.getElementById("distributorFanIcon");
+        if (systemState.distributorFanOn) {
+          distributorFanIcon.classList.add("fan-rotate");
+        } else {
+          distributorFanIcon.classList.remove("fan-rotate");
+        }
+
+        // ======================================================================
+        // === Bagian 3: UPDATE STYLE TOMBOL (INI KODE BARUNYA!) ===
+        // ======================================================================
+
+        // Ambil elemen setiap tombol
+        const heaterButton = document.getElementById("heaterToggle");
+        const coolingFanButton = document.getElementById("coolingFanToggle");
+        const distributorFanButton = document.getElementById("distributorFanToggle");
+
+        // --- Logika untuk Tombol Heater ---
+        if (systemState.heaterOn) {
+          // Jika ON: Hapus style OFF, tambahkan style ON
+          heaterButton.classList.remove("bg-orange-500", "hover:bg-orange-600");
+          heaterButton.classList.add("bg-red-600", "hover:bg-red-700");
+        } else {
+          // Jika OFF: Hapus style ON, tambahkan style OFF
+          heaterButton.classList.remove("bg-red-600", "hover:bg-red-700");
+          heaterButton.classList.add("bg-orange-500", "hover:bg-orange-600");
+        }
+
+        // --- Logika untuk Tombol Kipas Pendingin ---
+        if (systemState.coolingFanOn) {
+          // Jika ON: Hapus style OFF, tambahkan style ON
+          coolingFanButton.classList.remove("bg-blue-500", "hover:bg-blue-600");
+          coolingFanButton.classList.add("bg-teal-500", "hover:bg-teal-600");
+        } else {
+          // Jika OFF: Hapus style ON, tambahkan style OFF
+          coolingFanButton.classList.remove("bg-teal-500", "hover:bg-teal-600");
+          coolingFanButton.classList.add("bg-blue-500", "hover:bg-blue-600");
+        }
+
+        // --- Logika untuk Tombol Kipas Pembagi ---
+        if (systemState.distributorFanOn) {
+          // Jika ON: Hapus style OFF, tambahkan style ON
+          distributorFanButton.classList.remove("bg-green-500", "hover:bg-green-600");
+          distributorFanButton.classList.add("bg-emerald-600", "hover:bg-emerald-700");
+        } else {
+          // Jika OFF: Hapus style ON, tambahkan style OFF
+          distributorFanButton.classList.remove("bg-emerald-600", "hover:bg-emerald-700");
+          distributorFanButton.classList.add("bg-green-500", "hover:bg-green-600");
+        }
+      }
+
+      function updateChartData() {
+        const now = new Date();
+        chartData.labels.push(now.toLocaleTimeString());
+        chartData.temperature.push(systemState.temperature);
+
+        if (chartData.labels.length > chartData.maxDataPoints) {
+          chartData.labels.shift();
+          chartData.temperature.shift();
+        }
+
+        if (temperatureChart) temperatureChart.update();
+      }
+
+      function updateTimer() {
+        // Timer HANYA berjalan jika state lokal (yang sudah sinkron) adalah true
+        if (systemState.isProcessRunning && systemState.startTime) {
+          const elapsed = Math.floor((Date.now() - systemState.startTime) / 1000);
+          const totalSeconds = systemState.timerMinutes * 60;
+          const remaining = Math.max(0, totalSeconds - elapsed);
+
+          const hours = Math.floor(remaining / 3600);
+          const minutes = Math.floor((remaining % 3600) / 60);
+          const seconds = remaining % 60;
+
+          document.getElementById("remainingTime").textContent = `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+        }
+      }
+
+      function resetSystem() {
+        stopProcess();
+        systemState.temperature = 25.0;
+        chartData.labels = [];
+        chartData.temperature = [];
+        if (temperatureChart) temperatureChart.update();
+        showAlert("Sistem direset", "info");
+      }
+
+      function exportData() {
+        // Implementasi export data
+      }
+
+      function clearLog() {
+        // Implementasi clear log
+      }
+
+      function updateLastUpdate() {
+        document.getElementById("lastUpdate").textContent = new Date().toLocaleTimeString();
+      }
+
+      function showAlert(message, type) {
+        console.log(`[${type}] ${message}`);
+        // Bisa diganti dengan UI notifikasi
+      }
+    </script>
+  </body>
+</html>
